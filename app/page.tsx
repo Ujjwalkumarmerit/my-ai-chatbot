@@ -2,6 +2,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
 
 type AttachmentKind = "image" | "file" | "video";
 
@@ -621,6 +623,7 @@ async function createAttachment(file: File): Promise<Attachment> {
 }
 
 export default function Home() {
+  const router = useRouter();
   const [sessions, setSessions] = useState<ChatSession[]>([
     PLACEHOLDER_SESSION,
   ]);
@@ -634,6 +637,7 @@ export default function Home() {
     [],
   );
   const [historyReady, setHistoryReady] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -654,6 +658,37 @@ export default function Home() {
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
+
+  useEffect(() => {
+    let isActive = true;
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!isActive) return;
+
+      if (!session) {
+        router.push("/login");
+        return;
+      }
+
+      setAuthReady(true);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        router.push("/login");
+        return;
+      }
+
+      setAuthReady(true);
+    });
+
+    return () => {
+      isActive = false;
+      subscription.unsubscribe();
+    };
+  }, [router]);
 
   useEffect(() => {
     const loadHistory = window.setTimeout(() => {
@@ -782,6 +817,11 @@ export default function Home() {
     setSelectedAttachments([]);
     setInput("");
     setNotice(null);
+  };
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    router.push("/login");
   };
 
   const handleUpload = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -946,6 +986,16 @@ export default function Home() {
     }
   };
 
+  if (!authReady) {
+    return (
+      <main className="flex h-screen items-center justify-center bg-gradient-to-br from-gray-950 via-gray-900 to-blue-950 text-white">
+        <div className="rounded-xl border border-gray-800 bg-gray-900 px-5 py-4 text-sm text-gray-300">
+          Checking session...
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="relative flex flex-col h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-blue-950 text-white">
       {historyOpen && (
@@ -1051,6 +1101,12 @@ export default function Home() {
             className="hidden sm:block text-xs text-gray-300 hover:text-white bg-gray-800 px-3 py-2 rounded-lg transition-colors"
           >
             Reset
+          </button>
+          <button
+            onClick={handleSignOut}
+            className="hidden sm:block text-xs text-gray-300 hover:text-white bg-gray-800 px-3 py-2 rounded-lg transition-colors"
+          >
+            Sign out
           </button>
         </div>
       </div>
