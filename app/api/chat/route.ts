@@ -20,6 +20,7 @@ type ChatRequestBody = {
   message?: unknown;
   attachments?: unknown;
   history?: unknown;
+  language?: unknown;
 };
 
 type ChatHistoryItem = {
@@ -89,6 +90,21 @@ const SYSTEM_PROMPT = [
   "If a binary file cannot be read, say that clearly and use only the provided metadata.",
   "Be concise, but include enough detail for the user to trust the analysis.",
 ].join(" ");
+
+function getLanguageInstruction(language: unknown) {
+  switch (language) {
+    case "hi":
+      return "Reply in Hindi.";
+    case "es":
+      return "Reply in Spanish.";
+    case "fr":
+      return "Reply in French.";
+    case "ar":
+      return "Reply in Arabic.";
+    default:
+      return "Reply in English.";
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -410,6 +426,7 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as ChatRequestBody;
     const message = typeof body.message === "string" ? body.message.trim() : "";
     const attachments = normalizeAttachments(body.attachments);
+    const languageInstruction = getLanguageInstruction(body.language);
 
     if (!message && attachments.length === 0) {
       return NextResponse.json(
@@ -426,7 +443,7 @@ export async function POST(req: NextRequest) {
     const messages: OpenRouterMessage[] = [
       {
         role: "system",
-        content: SYSTEM_PROMPT,
+        content: `${SYSTEM_PROMPT} ${languageInstruction}`,
       },
       ...history.map((item): OpenRouterMessage => ({
         role: item.role === "ai" ? "assistant" : "user",

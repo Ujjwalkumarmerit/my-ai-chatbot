@@ -1,0 +1,61 @@
+export const translations = {
+  en: {
+    title: "AI Assistant",
+    online: "● Online",
+    placeholder: "Type a message...",
+    send: "Send",
+    signOut: "Sign Out",
+    welcome: "Hello! I am your AI assistant. How can I help you today? 🤖",
+    thinking: "Thinking...",
+    poweredBy: "Powered by DeepSeek",
+    enterToSend: "Press Enter to send • Shift+Enter for new line",
+  },
+  hi: {
+    title: "AI सहायक",
+    online: "● ऑनलाइन",
+    placeholder: "संदेश लिखें...",
+    send: "भेजें",
+    signOut: "साइन आउट",
+    welcome:
+      "नमस्ते! मैं आपका AI सहायक हूं। आज मैं आपकी कैसे मदद कर सकता हूं? 🤖",
+    thinking: "सोच रहा हूं...",
+    poweredBy: "DeepSeek द्वारा संचालित",
+    enterToSend: "भेजने के लिए Enter दबाएं",
+  },
+  es: {
+    title: "Asistente AI",
+    online: "● En línea",
+    placeholder: "Escribe un mensaje...",
+    send: "Enviar",
+    signOut: "Cerrar sesión",
+    welcome: "¡Hola! Soy tu asistente de IA. ¿Cómo puedo ayudarte hoy? 🤖",
+    thinking: "Pensando...",
+    poweredBy: "Impulsado por DeepSeek",
+    enterToSend: "Enter para enviar • Shift+Enter para nueva línea",
+  },
+  fr: {
+    title: "Assistant IA",
+    online: "● En ligne",
+    placeholder: "Tapez un message...",
+    send: "Envoyer",
+    signOut: "Déconnexion",
+    welcome:
+      "Bonjour! Je suis votre assistant IA. Comment puis-je vous aider? 🤖",
+    thinking: "En train de réfléchir...",
+    poweredBy: "Propulsé par DeepSeek",
+    enterToSend: "Entrée pour envoyer • Shift+Entrée pour nouvelle ligne",
+  },
+  ar: {
+    title: "مساعد الذكاء الاصطناعي",
+    online: "● متصل",
+    placeholder: "اكتب رسالة...",
+    send: "إرسال",
+    signOut: "تسجيل الخروج",
+    welcome: "مرحباً! أنا مساعدك الذكي. كيف يمكنني مساعدتك اليوم? 🤖",
+    thinking: "أفكر...",
+    poweredBy: "مدعوم بـ DeepSeek",
+    enterToSend: "Enter للإرسال",
+  },
+};
+
+export type Language = keyof typeof translations;

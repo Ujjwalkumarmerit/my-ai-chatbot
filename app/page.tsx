@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { translations, type Language } from "@/lib/translations";
 
 type AttachmentKind = "image" | "file" | "video";
 
@@ -47,7 +48,8 @@ const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const MAX_VIDEO_UPLOAD_BYTES = 50 * 1024 * 1024;
 const MAX_TEXT_CHARS = 60_000;
 const MAX_VIDEO_FRAMES = 6;
-const WELCOME_TEXT = "Hello! I am your AI assistant. How can I help you today?";
+const LANGUAGE_STORAGE_KEY = "my-app-language";
+const DEFAULT_LANGUAGE: Language = "en";
 
 const PLACEHOLDER_SESSION: ChatSession = {
   id: "initial",
@@ -58,12 +60,20 @@ const PLACEHOLDER_SESSION: ChatSession = {
     {
       id: "welcome",
       role: "ai",
-      text: WELCOME_TEXT,
+      text: translations.en.welcome,
       attachments: [],
       createdAt: 0,
     },
   ],
 };
+
+const LANGUAGES: Array<{ code: Language; label: string; shortLabel: string }> = [
+  { code: "en", label: "English", shortLabel: "EN" },
+  { code: "hi", label: "हिंदी", shortLabel: "HI" },
+  { code: "es", label: "Español", shortLabel: "ES" },
+  { code: "fr", label: "Français", shortLabel: "FR" },
+  { code: "ar", label: "العربية", shortLabel: "AR" },
+];
 
 const TEXT_EXTENSIONS = [
   ".astro",
@@ -113,27 +123,36 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+function isLanguage(value: unknown): value is Language {
+  return (
+    typeof value === "string" && Object.hasOwn(translations, value)
+  );
+}
+
 function createId() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
 }
 
-function createWelcomeMessage(createdAt = Date.now()): Message {
+function createWelcomeMessage(
+  createdAt = Date.now(),
+  language: Language = DEFAULT_LANGUAGE,
+): Message {
   return {
     id: createId(),
     role: "ai",
-    text: WELCOME_TEXT,
+    text: translations[language].welcome,
     attachments: [],
     createdAt,
   };
 }
 
-function createSession(): ChatSession {
+function createSession(language: Language = DEFAULT_LANGUAGE): ChatSession {
   const time = Date.now();
 
   return {
     id: createId(),
     title: "New chat",
-    messages: [createWelcomeMessage(time)],
+    messages: [createWelcomeMessage(time, language)],
     createdAt: time,
     updatedAt: time,
   };
@@ -639,6 +658,8 @@ export default function Home() {
   const [historyReady, setHistoryReady] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE);
+  const [showLangMenu, setShowLangMenu] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -654,10 +675,53 @@ export default function Home() {
     () => [...sessions].sort((a, b) => b.updatedAt - a.updatedAt),
     [sessions],
   );
+  const t = translations[language];
+  const activeLanguage = LANGUAGES.find((item) => item.code === language);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
+
+  useEffect(() => {
+    const loadLanguage = window.setTimeout(() => {
+      const savedLanguage = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+
+      if (isLanguage(savedLanguage)) {
+        setLanguage(savedLanguage);
+      }
+    }, 0);
+
+    return () => window.clearTimeout(loadLanguage);
+  }, []);
+
+  useEffect(() => {
+    if (!historyReady) return;
+
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+
+    const updateWelcome = window.setTimeout(() => {
+      setSessions((prev) =>
+        prev.map((session) => {
+          const hasUserMessages = session.messages.some(
+            (message) => message.role === "user",
+          );
+
+          if (hasUserMessages) return session;
+
+          return {
+            ...session,
+            messages: session.messages.map((message, index) =>
+              index === 0 && message.role === "ai"
+                ? { ...message, text: translations[language].welcome }
+                : message,
+            ),
+          };
+        }),
+      );
+    }, 0);
+
+    return () => window.clearTimeout(updateWelcome);
+  }, [historyReady, language]);
 
   useEffect(() => {
     let isActive = true;
@@ -770,7 +834,7 @@ export default function Home() {
   }, [activeSessionId, messages, loading]);
 
   const startNewChat = () => {
-    const session = createSession();
+    const session = createSession(language);
     setSessions((prev) => [session, ...prev]);
     setActiveSessionId(session.id);
     setSelectedAttachments([]);
@@ -789,7 +853,8 @@ export default function Home() {
 
   const deleteSession = (sessionId: string) => {
     const remaining = sessions.filter((session) => session.id !== sessionId);
-    const nextSessions = remaining.length > 0 ? remaining : [createSession()];
+    const nextSessions =
+      remaining.length > 0 ? remaining : [createSession(language)];
 
     setSessions(nextSessions);
 
@@ -808,7 +873,7 @@ export default function Home() {
           ? {
               ...session,
               title: "New chat",
-              messages: [createWelcomeMessage(time)],
+              messages: [createWelcomeMessage(time, language)],
               updatedAt: time,
             }
           : session,
@@ -932,6 +997,7 @@ export default function Home() {
           message: messageText,
           attachments: userMessage.attachments.map(toApiAttachment),
           history: toApiHistory(previousMessages),
+          language,
         }),
       });
       const data: unknown = await res.json();
@@ -1078,12 +1144,43 @@ export default function Home() {
           </div>
           <div className="min-w-0">
             <h1 className="text-lg font-bold text-white truncate">
-              {activeSession?.title ?? "AI Assistant"}
+              {activeSession?.title === "New chat"
+                ? t.title
+                : activeSession?.title ?? t.title}
             </h1>
-            <p className="text-xs text-green-400">Online</p>
+            <p className="text-xs text-green-400">{t.online}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          <div className="relative">
+            <button
+              onClick={() => setShowLangMenu((prev) => !prev)}
+              className="text-xs text-gray-300 hover:text-white bg-gray-800 px-3 py-2 rounded-lg transition-colors"
+              title="Language"
+            >
+              {activeLanguage?.shortLabel ?? "EN"}
+            </button>
+            {showLangMenu && (
+              <div className="absolute right-0 top-10 z-30 min-w-36 overflow-hidden rounded-lg border border-gray-700 bg-gray-900 shadow-xl">
+                {LANGUAGES.map((item) => (
+                  <button
+                    key={item.code}
+                    onClick={() => {
+                      setLanguage(item.code);
+                      setShowLangMenu(false);
+                    }}
+                    className={`block w-full px-4 py-2 text-left text-sm transition-colors hover:bg-gray-800 ${
+                      language === item.code
+                        ? "text-blue-300"
+                        : "text-gray-300"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <button
             onClick={startNewChat}
             className="text-xs text-white bg-blue-600 hover:bg-blue-500 px-3 py-2 rounded-lg transition-colors"
@@ -1106,7 +1203,7 @@ export default function Home() {
             onClick={handleSignOut}
             className="hidden sm:block text-xs text-gray-300 hover:text-white bg-gray-800 px-3 py-2 rounded-lg transition-colors"
           >
-            Sign out
+            {t.signOut}
           </button>
         </div>
       </div>
@@ -1327,7 +1424,7 @@ export default function Home() {
           <textarea
             className="flex-1 bg-transparent text-white placeholder-gray-500 outline-none resize-none text-sm max-h-32"
             placeholder={
-              uploading ? "Preparing uploads..." : "Type a message..."
+              uploading ? "Preparing uploads..." : t.placeholder
             }
             value={input}
             rows={1}
@@ -1357,7 +1454,7 @@ export default function Home() {
           </button>
         </div>
         <p className="text-center text-xs text-gray-600 mt-2">
-          Press Enter to send · Shift+Enter for new line
+          {t.enterToSend}
         </p>
       </div>
     </main>
